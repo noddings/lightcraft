@@ -918,6 +918,7 @@ fn dialog_title(app: &LightcraftApp, dlg: &Dialog) -> String {
         Dialog::MergeResult { .. } => "Photo Merge Result",
         Dialog::Settings { .. } => "Settings",
         Dialog::ConfirmDelete { .. } => "Delete Photos",
+        Dialog::ConfirmDeleteRejected { .. } => "Delete Rejected Photos",
         Dialog::EmptyRecentlyDeleted { .. } => "Empty Recently Deleted",
         Dialog::MovePhotos { .. } => "Move Photos",
         Dialog::LightroomCatalog { .. } => "Lightroom Classic Catalog",
@@ -1028,6 +1029,7 @@ fn fixed_ok_label(app: &LightcraftApp, dlg: &Dialog, informational: bool) -> &'s
         Dialog::FaceModel { info, .. } if !informational && info["download"].is_string() => "Download",
         Dialog::FaceModel { .. } if !informational => "Install",
         Dialog::ConfirmDelete { .. }
+        | Dialog::ConfirmDeleteRejected { .. }
         | Dialog::DeleteKeyword { .. }
         | Dialog::DeleteEffects { .. }
         | Dialog::DeleteProfileGroup { .. }
@@ -2580,6 +2582,14 @@ fn dialog_content(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, body_m
             let what =
                 if *count == 1 { crate::i18n::tr("this photo").to_string() } else { crate::i18n::tr_format!("these {count} photos", count = count) };
             ui.label(crate::i18n::tr_format!("Move {what} to Recently Deleted?", what = what));
+            ui.label(egui::RichText::new(crate::i18n::tr("They can be restored from Recently Deleted until it is emptied.")).color(t.text_dim));
+        }
+        Dialog::ConfirmDeleteRejected { count } => {
+            ui.label(if *count == 1 {
+                crate::i18n::tr("Move the rejected photo in this view to Recently Deleted?").to_string()
+            } else {
+                crate::i18n::tr_format!("Move the {count} rejected photos in this view to Recently Deleted?", count = count)
+            });
             ui.label(egui::RichText::new(crate::i18n::tr("They can be restored from Recently Deleted until it is emptied.")).color(t.text_dim));
         }
         Dialog::EmptyRecentlyDeleted { ids, files, paths, copy_result, .. } => {

@@ -1321,6 +1321,13 @@ fn fire_command(app: &mut LightcraftApp, ctx: &egui::Context, f: &str, rotate_fi
         let _ = app.run("view.infoOverlay", json!({}));
         return;
     }
+    if f == "library.deleteRejected" {
+        // the menu's path, which asks first when the setting says so
+        if let Err(e) = crate::menubar::run_item(app, f, json!({})) {
+            app.toast(ctx, e);
+        }
+        return;
+    }
     if (f == "photo.delete" && delete_key(app, ctx)) || (f == "tool.brush" && brush_key(app, ctx)) || context_key_skipped(app, ctx, f, rotate_fires) {
         return;
     }

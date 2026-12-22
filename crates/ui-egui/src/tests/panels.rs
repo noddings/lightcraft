@@ -3390,6 +3390,49 @@ fn deleting_a_photo_asks_first_from_the_key_the_menu_and_the_right_click_menu() 
     assert!(deleted(&h));
 }
 
+/// Delete Rejected Photos asks first from the key and from the menu, as Delete Photo does, and counts the
+/// rejects in view, not the selection. With the setting off it moves them at once; with none it says so.
+#[test]
+fn deleting_the_rejected_photos_asks_first_from_the_key_and_the_menu() {
+    use crate::state::Dialog;
+    let mut h = demo([1400.0, 900.0], json!({"view": "photoGrid"}));
+    let photos = h.app.session.visible_cloned();
+    exec(&mut h, "library.select", json!({"ids": [photos[1].0, photos[2].0]}));
+    exec(&mut h, "photo.flag", json!({"flag": "reject"}));
+    let rejects = lightcraft_engine::cmd::library::rejected_in_view(&mut h.app.session);
+    assert!(rejects.len() >= 2);
+    // the selection is a photo that stays
+    exec(&mut h, "library.select", json!({"ids": [photos[0].0]}));
+    exec(&mut h, "photo.flag", json!({"flag": "pick"}));
+    let rejects = lightcraft_engine::cmd::library::rejected_in_view(&mut h.app.session).len().min(rejects.len());
+    let deleted = |h: &Headless| h.app.session.catalog.photos().filter(|p| p.deleted).count();
+    let before = deleted(&h);
+    let asking = Some(Dialog::ConfirmDeleteRejected { count: rejects });
+
+    h.request("ui.key", json!({"key": "delete", "cmd": true}), T);
+    assert_eq!(h.app.ui.dialog, asking, "the key asks");
+    h.request("ui.dialog.cancel", json!({}), T);
+    assert_eq!(deleted(&h), before, "Cancel keeps them");
+    crate::menubar::run_item(&mut h.app, "library.deleteRejected", json!({})).unwrap();
+    assert_eq!(h.app.ui.dialog, asking, "the menu asks");
+    let r = h.request("ui.dialog.confirm", json!({}), T);
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(deleted(&h), before + rejects);
+    assert!(!h.app.session.catalog.photo(photos[0]).unwrap().deleted, "the selected pick stays");
+
+    // none left: nothing to ask, and the menu says why
+    assert!(crate::menubar::run_item(&mut h.app, "library.deleteRejected", json!({})).is_err());
+    assert_eq!(h.app.ui.dialog, None);
+
+    // turned off, the key moves them at once
+    exec(&mut h, "edit.undo", json!({}));
+    assert_eq!(deleted(&h), before, "one undo step");
+    h.app.ui.settings.confirm_delete = false;
+    h.request("ui.key", json!({"key": "delete", "cmd": true}), T);
+    assert_eq!(h.app.ui.dialog, None);
+    assert_eq!(deleted(&h), before + rejects);
+}
+
 /// In Recently Deleted, the Delete key deletes the selected photos permanently, as the menus' Delete
 /// Permanently does there, with "Confirm before moving photos to Recently Deleted" on or off. It used
 /// to ask to move them to Recently Deleted, where they already were, and then do nothing (#4425).

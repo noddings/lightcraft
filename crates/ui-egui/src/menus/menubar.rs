@@ -321,7 +321,6 @@ const LAYOUT: &[(&str, &[&str])] = &[
             "app.showInFolders",
             "photo.showInMap",
             "dialog.rename",
-            "photo.removeGps",
             "photo.reload",
             "tool.enablePainting",
             "---",
@@ -434,6 +433,7 @@ const SUBMENUS: &[(&str, &str, &[&str])] = &[
             "photo.tagFromTracklog",
             "map.copyCoordinates",
             "map.pasteCoordinates",
+            "photo.removeGps",
             "metadata.reverseGeocode",
             "metadata.fillLocations",
             "metadata.downloadPlaceNames",
@@ -1259,6 +1259,14 @@ pub fn run_item(app: &mut LightcraftApp, id: &str, params: Value) -> Result<Valu
     if id == "photo.delete" && crate::menus::confirm_delete(app) {
         return Ok(Value::Null);
     }
+    if id == "library.deleteRejected" {
+        if lightcraft_engine::cmd::library::rejected_in_view(&mut app.session).is_empty() {
+            return Err(crate::i18n::tr("There are no rejected photos in this view").to_string());
+        }
+        if crate::menus::confirm_delete_rejected(app) {
+            return Ok(Value::Null);
+        }
+    }
     // Open Recent Library: the window says which library is opening before it does (#2718)
     if let Some(r) = crate::library_open::later(app, id, &params) {
         return r;
@@ -1325,7 +1333,7 @@ pub fn native_command_policy(app: &LightcraftApp, id: &str) -> NativeCommand {
 /// Menu commands that can refuse after the click (no folder to export to, unsaved changes before a
 /// restore, a photo that can't be copied): their refusal is shown instead of doing nothing.
 fn says_why_it_refused(id: &str) -> bool {
-    matches!(id, "app.export" | "app.exportPrevious" | "app.copyPhoto" | "file.backupLibrary" | "file.restoreLibrary")
+    matches!(id, "app.export" | "app.exportPrevious" | "app.copyPhoto" | "file.backupLibrary" | "file.restoreLibrary" | "library.deleteRejected")
 }
 
 /// Run one command resolved from a native menu event under [`native_command_policy`].

@@ -439,6 +439,10 @@ pub enum Dialog {
     ConfirmDelete {
         count: usize,
     },
+    /// Confirm moving the rejected photos the view shows to Recently Deleted.
+    ConfirmDeleteRejected {
+        count: usize,
+    },
     /// Confirm Empty Recently Deleted: the photos leave the library, their files stay on disk.
     EmptyRecentlyDeleted {
         /// What Recently Deleted held when the question was asked: if it holds anything else by

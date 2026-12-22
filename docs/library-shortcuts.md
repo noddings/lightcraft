@@ -20,6 +20,7 @@ Select photos in Photo Grid or Square Grid, then use:
 | `U` | Clear the flag |
 | `` ` `` (backtick) | Cycle the flag: unflagged → pick → reject → unflagged |
 | `Cmd`/`Ctrl` + `↑` / `↓` | Raise / lower flag status (reject < unflagged < pick; stops at either end) |
+| `Cmd+Delete` (macOS) / `Ctrl+Backspace` (Windows/Linux) | Delete Rejected Photos: move the rejected photos in view to Recently Deleted, after asking when Settings ▸ General says so |
 | `Shift` + `0`–`9`, `P`, `X` or `U` | Apply the action and select the next photo |
 | ⌘⌥⇧K / Ctrl+Alt+Shift+K | Set Keyword Shortcut: type the keywords, with commas between them, that `Shift+K` adds |
 | `Shift+K` | Add the keyword shortcut's keywords to the selected photos, or remove them when every selected photo has them all |

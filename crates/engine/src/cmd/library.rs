@@ -30,6 +30,12 @@ mod flag_cycle_tests;
 #[path = "library/tests_rated_out.rs"]
 mod rated_out_tests;
 
+/// The rejected photos the view shows, in its order: what Delete Rejected Photos moves and its confirmation counts.
+pub fn rejected_in_view(s: &mut Session) -> Vec<PhotoId> {
+    let shown = s.visible_cloned();
+    shown.into_iter().filter(|id| s.catalog.photo(*id).is_some_and(|p| p.flag == Flag::Reject && !p.deleted)).collect()
+}
+
 #[cfg(test)]
 #[path = "library/tests_delete_rejected.rs"]
 mod delete_rejected_tests;

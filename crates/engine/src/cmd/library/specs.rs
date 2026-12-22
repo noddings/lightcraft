@@ -957,8 +957,7 @@ pub fn specs() -> Vec<CommandSpec> {
             always,
             |s, _| {
                 let before = s.visible_cloned();
-                let rejects: Vec<PhotoId> =
-                    before.iter().copied().filter(|id| s.catalog.photo(*id).is_some_and(|p| p.flag == Flag::Reject && !p.deleted)).collect();
+                let rejects = super::rejected_in_view(s);
                 s.end_interaction()?;
                 let n = mark_deleted(s, &rejects, "Delete Rejected Photos")?;
                 if n > 0 {

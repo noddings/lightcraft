@@ -41,6 +41,20 @@ pub fn confirm_delete(app: &mut LightcraftApp) -> bool {
     true
 }
 
+/// The same setting for Delete Rejected Photos, which acts on the rejects in view whatever is selected: the
+/// dialog counts those, and its OK runs `library.deleteRejected`. With none in view there is nothing to ask.
+pub fn confirm_delete_rejected(app: &mut LightcraftApp) -> bool {
+    if !app.ui.settings.confirm_delete {
+        return false;
+    }
+    let count = lightcraft_engine::cmd::library::rejected_in_view(&mut app.session).len();
+    if count == 0 {
+        return false;
+    }
+    app.ui.dialog = Some(Dialog::ConfirmDeleteRejected { count });
+    true
+}
+
 /// Platform-appropriate label for revealing a file in the system file manager.
 pub fn reveal_label() -> &'static str {
     if cfg!(target_os = "macos") {

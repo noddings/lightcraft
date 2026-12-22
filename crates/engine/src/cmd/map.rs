@@ -1,6 +1,6 @@
 //! Map module commands: tile sources and the tile cache, saved locations, location filtering, and
 //! GPS tagging (`photo.setGps`, `photo.removeGps`: what dropping photos on the Map view, moving a
-//! pin and Photo ▸ Remove GPS Coordinates run). The tile-source commands are ported from PR #797,
+//! pin and Photo ▸ Metadata ▸ Remove GPS Coordinates run). The tile-source commands are ported from PR #797,
 //! the geotag commands from PR #810 (Jason Baldwin).
 
 use lightcraft_catalog::Op;

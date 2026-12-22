@@ -9,8 +9,15 @@ use crate::{Result, Session};
 fn library() -> Result<Session> {
     let mut s = Session::new();
     for id in 1..=6 {
-        let mut photo =
-            Photo::new(PhotoId(id), Source::File { path: format!("/lightcraft-rejects/{id}.jpg") }, &format!("{id}.jpg"), "JPEG", 40, 30, "2026-11-14");
+        let mut photo = Photo::new(
+            PhotoId(id),
+            Source::File { path: format!("/lightcraft-rejects/{id}.jpg") },
+            &format!("{id}.jpg"),
+            "JPEG",
+            40,
+            30,
+            "2026-11-14",
+        );
         photo.flag = match id {
             2 | 4 | 6 => Flag::Reject,
             5 => Flag::Pick,
