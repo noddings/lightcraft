@@ -477,6 +477,9 @@ struct SmartFacts {
     /// but can still carry the default-tone offset of a DNG whose embedded edits prevented a preview fit.
     #[serde(default)]
     default_tone: Option<f32>,
+    /// `SourceInfo::default_tone_later` (absent in older proxies and at 0: no such offset).
+    #[serde(default, skip_serializing_if = "no_offset")]
+    default_tone_later: f32,
     /// Apple ProRAW's profile curve for Lightroom's tone chain (absent before version 4: such a
     /// proxy renders ProRAW on the camera-curve path, retaining V16 behavior).
     #[serde(default, deserialize_with = "lenient_fact")]
@@ -491,6 +494,11 @@ struct SmartFacts {
     /// The picture that the photo's light is measured on ([`encode_metering`]).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_fact")]
     metering: Option<String>,
+}
+
+/// Whether an exposure offset is 0, and so left out of the stored facts.
+fn no_offset(ev: &f32) -> bool {
+    *ev == 0.0
 }
 
 /// Deserialize optional curves leniently so a damaged or incompatible curve is ignored
@@ -729,6 +737,7 @@ pub(crate) fn encode_with_lens_key(img: &Rgb32f, info: Option<&SourceInfo>, lens
             local_tone: i.local_tone.as_deref().cloned(),
             camera_rgb: camera.map(|c| lightcraft_pipeline::looks::CameraRgb { deferred: false, ..c.clone() }),
             default_tone: i.default_tone,
+            default_tone_later: i.default_tone_later,
             proraw: i.proraw.as_deref().cloned(),
             mattes: matte_list,
             camera_tone_rgb: i.camera_tone_rgb,
@@ -815,15 +824,21 @@ fn decode_proxy(bytes: &[u8], compatibility: Compatibility) -> Result<(Rgb32f, O
         camera_rgb: f.camera_rgb.filter(|c| !c.deferred && c.is_usable()).map(Arc::new),
         camera_tone_rgb: f.camera_tone_rgb,
         default_tone: f.default_tone,
+        // (without an imported profile there is no other reason for a default tone)
+        fit_discarded: f.default_tone.is_some(),
+        default_tone_later: f.default_tone_later,
         mattes: (!mattes.is_empty()).then(|| Arc::new(mattes)),
         local_tone: f.local_tone.map(Arc::new),
         proraw: f.proraw.map(Arc::new),
         native_long: None,
         native_size: None,
+        decoded_size: None,
         profiles: Default::default(),
         // (a smart preview keeps no transparency of its own: an offline original exports onto white)
         alpha: None,
         metering: f.metering.and_then(|m| decode_metering(&m)),
+        // (which kind of pixels a raw's smart preview holds is part of its identity: `Compatibility`)
+        embedded_preview: false,
     });
     Ok((img, tone, info))
 }
@@ -1488,6 +1503,7 @@ fn load_proxy(path: &Path, compatibility: Compatibility) -> Result<crate::media:
         from_proxy: true,
         reduced: false,
         profiles: 0,
+        read_from: None,
     })
 }
 

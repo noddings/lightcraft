@@ -1,4 +1,4 @@
-//! Global Whites and Blacks above 0 on raws from process V51 (`docs/levels.md`).
+//! Global Whites and Blacks above 0 on raws from process V59 (`docs/levels.md`).
 //!
 //! - Whites moves the white point by an amount that depends on how bright the photo's tones reach: little on a photo that
 //!   holds white, a lot on a dark one. [`FrameTones`] keeps the tones, [`FrameTones::reach`] measures them after Exposure and
@@ -8,7 +8,7 @@
 //!
 //! Both read tones as the base curve sees them, so with the camera's measured exposure offset ([`curve_ev`]).
 //!
-//! Below 0 both stay as V50 has them, and so do rendered images, the Apple ProRAW chain and masks.
+//! Below 0 both stay as V58 has them, and so do rendered images, the Apple ProRAW chain and masks.
 
 use lightcraft_color::spline::{Lut1, MonotoneCurve};
 use lightcraft_develop::{DevelopSettings, Process};
@@ -18,9 +18,9 @@ use crate::SourceInfo;
 use crate::hs_range::HighlightCurve;
 use crate::local::log_mean;
 
-/// Whether the rules here cover `info` under `s`: a raw outside Apple ProRAW's chain, from process V51.
+/// Whether the rules here cover `info` under `s`: a raw outside Apple ProRAW's chain, from process V59.
 pub(crate) fn covers(s: &DevelopSettings, info: &SourceInfo) -> bool {
-    info.raw && s.process.process() >= Process::V51 && crate::proraw::active(s, info).is_none()
+    info.raw && s.process.process() >= Process::V59 && crate::proraw::active(s, info).is_none()
 }
 
 /// Whether Whites follows the photo's tones in a render of `info` under `s`.
@@ -33,10 +33,10 @@ pub fn blacks_lift_scene(s: &DevelopSettings, info: &SourceInfo) -> bool {
     s.light.blacks > 0.0 && covers(s, info)
 }
 
-/// The exposure offset (stops) inside the base curve of `info` under `s` ([`crate::default_tone::camera_ev`]): the curve
+/// The exposure offset (stops) inside the base curve of `info` under `s` ([`crate::default_tone::source_ev`]): the curve
 /// applies it itself, so the scene before the curve does not hold it yet. 0 on a curve without one.
 pub(crate) fn curve_ev(s: &DevelopSettings, info: &SourceInfo) -> f32 {
-    info.default_tone.filter(|_| crate::default_tone::for_source(s, info).is_some()).unwrap_or(0.0)
+    crate::default_tone::source_ev(s, info).unwrap_or(0.0)
 }
 
 /// Long edge (px) of the whole-photo render the tones are read from. The measure depends a little on the number of pixels,

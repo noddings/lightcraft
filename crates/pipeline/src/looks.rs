@@ -410,7 +410,7 @@ impl LookParams {
         // from process V4 a camera-look raw's Contrast and Blacks are calibrated operators after the rendering, a look's
         // as much as the starting look's: applied here too, they would act twice
         let (contrast, blacks) = if crate::light_v3::applies(s, info) { (0.0, 0.0) } else { (l.contrast, l.blacks) };
-        // from process V51 Blacks above 0 has already lifted the scene the look reads
+        // from process V59 Blacks above 0 has already lifted the scene the look reads
         let blacks = if crate::levels::blacks_lift_scene(s, info) { 0.0 } else { blacks };
         // from process V18 the curve stage applies Whites after the look, to both sides of the profile amount blend
         let curve_stage = s.process.process() >= lightcraft_develop::Process::V18 && crate::proraw::active(s, info).is_none();
@@ -920,7 +920,7 @@ mod tests {
             let s = edit("lc.color", 100.0, dehaze, 100.0);
             let frame = crate::frame_for(&decoded, &info, &s, true);
             {
-                let whole = crate::local::Measured { frame: &frame, size: (96, 64), whole: true, straight: false, haze: None };
+                let whole = crate::local::Measured { frame: &frame, size: (96, 64), whole: true, shown: true, straight: false, haze: None };
                 crate::local::frame_range((&decoded).into(), &info, &s, whole).unwrap().light.unwrap().light
             }
         };
@@ -953,7 +953,7 @@ mod tests {
                 src.into(),
                 &info,
                 &s,
-                crate::local::Measured { frame: &frame, size: (96, 64), whole: true, straight: false, haze: None },
+                crate::local::Measured { frame: &frame, size: (96, 64), whole: true, shown: true, straight: false, haze: None },
             )
             .unwrap();
             range.tones.as_ref().unwrap().reach(0.0, 0.0, 0.0).unwrap()
@@ -976,11 +976,11 @@ mod tests {
         unregister("look:test/blue_levels");
     }
 
-    /// Whites acts once under a measured look, in the curve stage after it: on a grey it is V51's curve alone, at any profile
+    /// Whites acts once under a measured look, in the curve stage after it: on a grey it is V59's curve alone, at any profile
     /// amount (review on #6879). The look itself has Whites up to V17 only, whichever way the slider goes.
     #[test]
     fn whites_act_once_under_a_look() {
-        use lightcraft_develop::Process::{V17, V18, V50, V51};
+        use lightcraft_develop::Process::{V17, V18, V58, V59};
         register(look_of("look:test/whites", |lab| [(lab[0] / 100.0).clamp(0.0, 1.0); 3]));
         let info = raw_info(Some(camera("X-T4")));
         let src = lightcraft_raster::Rgb32f::from_fn(96, 64, |x, _| [0.3 * (-(x as f32) / 16.0).exp2(); 3]);
@@ -989,7 +989,7 @@ mod tests {
             s.light.whites = whites;
             s
         };
-        for (process, on_look) in [(V17, true), (V18, false), (V50, false), (V51, false)] {
+        for (process, on_look) in [(V17, true), (V18, false), (V58, false), (V59, false)] {
             for whites in [-60.0, 60.0] {
                 let s = DevelopSettings { process: process.version(), ..edit(100.0, whites) };
                 assert_eq!(LookParams::new(&s, &info).unwrap().tone.is_some(), on_look, "{process:?} at {whites}");
@@ -998,7 +998,7 @@ mod tests {
         for amount in [0.0, 50.0, 100.0] {
             let s = edit(amount, 60.0);
             let frame = crate::frame_for(&src, &info, &s, true);
-            let of = crate::local::Measured { frame: &frame, size: (96, 64), whole: true, straight: false, haze: None };
+            let of = crate::local::Measured { frame: &frame, size: (96, 64), whole: true, shown: true, straight: false, haze: None };
             let range = crate::local::frame_range((&src).into(), &info, &s, of).unwrap();
             let gain = range.tones.as_ref().unwrap().white_gain(60.0, 0.0, 0.0, 0.0, true).unwrap();
             let curve = crate::levels::whites(gain, 4096);
@@ -1052,8 +1052,17 @@ mod tests {
                 s.wb.tint = 10.0;
             }),
         ];
-        let shadows: (&str, Edit) = ("Shadows +100", |s| s.light.shadows = 100.0);
-        for ((what, edit), photo) in edits.into_iter().map(|e| (e, &small)).chain([(shadows, &night)]) {
+        let shadows: [(&str, Edit); 2] = [
+            ("Shadows +100", |s| s.light.shadows = 100.0),
+            ("Shadows +100 where a spot cloned out a part of the blue light", |s| {
+                s.light.shadows = 100.0;
+                let (points, source_offset) = (vec![lightcraft_geom::Point::new(0.36, 0.625)], Some(lightcraft_geom::Point::new(-0.2, 0.0)));
+                let mode = lightcraft_develop::SpotMode::Clone;
+                // (without a feather: colours mixed before they are completed differ from those mixed after)
+                s.spots.push(lightcraft_develop::Spot { mode, points, size: 0.07, feather: 0.0, source_offset, ..Default::default() });
+            }),
+        ];
+        for ((what, edit), photo) in edits.into_iter().map(|e| (e, &small)).chain(shadows.map(|e| (e, &night))) {
             let (decoded, plain, plain_info, look_info) = photo;
             let (mut start, mut zero) = (bare("lc.color", 100.0), bare("look:test/start", 0.0));
             edit(&mut start);
@@ -1064,7 +1073,7 @@ mod tests {
             assert!(worst(&at_zero, &want) <= 1, "{what}, amount 0: {} levels apart", worst(&at_zero, &want));
         }
         // Whites follows the photo's tones after Highlights, so what that makes of the blue light reaches a grey far from it
-        // (review on #6879). The blue itself is not compared: Highlights reads it as it did before V51.
+        // (review on #6879). The blue itself is not compared: Highlights reads it as it did before V59.
         // (as large as the render the tones are read from, so that no edge is mixed before the starting colour is complete)
         let lamps = |x: usize, y: usize| if x >= 140 { [0.03, 0.18, 0.90] } else { [0.004 * (1.0 + y as f32 / 32.0); 3] };
         let (decoded, plain, plain_info, look_info) = &decodes(&lightcraft_raster::Rgb32f::from_fn(200, 128, lamps));

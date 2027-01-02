@@ -1,14 +1,15 @@
-//! The default base curve for a profile without a tone curve of its own (process V18). `docs/default-tone.md`
+//! The default base curve for a profile without a tone curve of its own (process V22). `docs/default-tone.md`
 //! records how it was measured and fitted.
 //!
 //! A camera profile without a tone curve of its own (a DCP without `ProfileToneCurve`) leaves the base tone to the
-//! raw converter. Up to V17 LightCraft keeps the photo's own tone (the curve fitted to its camera JPEG,
-//! `lightcraft_engine::files`). From V18 such a raw ([`SourceInfo::default_tone`]) gets a fitted default curve
+//! raw converter. Up to V19 LightCraft keeps the photo's own tone (the curve fitted to its camera JPEG,
+//! `lightcraft_engine::files`). From V22 such a raw ([`SourceInfo::default_tone`]) gets a fitted default curve
 //! (`tools/lr_tone_charts.py base`, [`crate::default_tone_model`]): a monotone curve through 12 knots evenly spaced
 //! in stops, applied hue preserving on linear ProPhoto channels ([`rgb_tone`]). The curve is fitted to a chart
 //! without a baseline exposure, and raws of other formats need an exposure offset per camera: [`camera_ev`] holds
-//! the offsets measured on photos, and other cameras get none. From process V50 the darkest tones are no longer black
-//! ([`grey_of_photos`]).
+//! the offsets measured on photos, and other cameras get none. Offsets measured since then apply from a later process
+//! ([`camera_ev_later`]), so photos already edited keep their look. From process V58 the darkest tones are no longer
+//! black ([`grey_of_photos`]).
 
 use crate::SourceInfo;
 use crate::default_tone_model as m;
@@ -20,23 +21,49 @@ use lightcraft_develop::{DevelopSettings, Process};
 /// of the curve that leaves the camera's unedited photos no brighter or darker on average than the reference renders
 /// they were measured against. Each offset's photos, days and before/after error are in `docs/default-tone.md`, "The
 /// exposure offset"; the measurements stay outside the repository and only the fitted offsets are kept, as for the
-/// other V18 stages.
+/// other V22 stages.
 const CAMERA_EV: [(&str, &str, f32); 4] =
     [("Panasonic", "DC-S9", -0.10), ("Panasonic", "DC-S5", -0.04), ("Panasonic", "DC-S5M2", -0.03), ("Panasonic", "DC-S5M2X", -0.05)];
 
 /// The measured exposure offset of a camera in stops, 0 for a camera not measured.
 pub fn camera_ev(make: &str, model: &str) -> f32 {
-    CAMERA_EV.iter().find(|(m, n, _)| make.trim().eq_ignore_ascii_case(m) && model.trim().eq_ignore_ascii_case(n)).map_or(0.0, |c| c.2)
+    offset(&CAMERA_EV, make, model)
 }
 
-/// The default curve of `info` under `s`: from process V18, for a raw whose profile has no tone curve.
+/// Exposure offsets measured after V22's, which apply from process V49 ([`SourceInfo::default_tone_later`]).
+const CAMERA_EV_LATER: [(&str, &str, f32); 1] = [("Sony", "ILCE-7CR", 0.35)];
+
+/// The exposure offset in stops that a camera's raws get from process V49 on, on top of [`camera_ev`]. It was measured
+/// on the camera's own raw format. A DNG states its exposure itself (`BaselineExposure`), so the loader gives it none.
+pub fn camera_ev_later(make: &str, model: &str) -> f32 {
+    offset(&CAMERA_EV_LATER, make, model)
+}
+
+/// Does `s` add [`camera_ev_later`] to a raw on the default curve?
+pub fn uses_later_ev(s: &DevelopSettings) -> bool {
+    s.process.process() >= Process::V49
+}
+
+/// The offset of a camera in `table`, 0 for a camera not in it.
+fn offset(table: &[(&str, &str, f32)], make: &str, model: &str) -> f32 {
+    table.iter().find(|(m, n, _)| make.trim().eq_ignore_ascii_case(m) && model.trim().eq_ignore_ascii_case(n)).map_or(0.0, |c| c.2)
+}
+
+/// The default curve of `info` under `s`: from process V22, for a raw whose profile has no tone curve. From V18 for one
+/// whose own fit was discarded ([`SourceInfo::fit_discarded`]), which has no other base contrast.
 pub fn for_source(s: &DevelopSettings, info: &SourceInfo) -> Option<CameraTone> {
-    let process = s.process.process();
-    let ev = info.default_tone.filter(|_| process >= Process::V18 && info.raw)?;
-    if process >= Process::V50 { curve_of_photos(ev) } else { curve(ev) }
+    let ev = source_ev(s, info)?;
+    if s.process.process() >= Process::V58 { curve_of_photos(ev) } else { curve(ev) }
 }
 
-/// Process V50's darkest tones (`docs/default-tone.md`, "The darkest tones"). The reference takes a black point off each
+/// The exposure offset in stops of `info`'s default curve under `s`; `None` where the raw doesn't use that curve.
+pub fn source_ev(s: &DevelopSettings, info: &SourceInfo) -> Option<f32> {
+    let since = if info.fit_discarded { Process::V18 } else { Process::V22 };
+    let ev = info.default_tone.filter(|_| s.process.process() >= since && info.raw)?;
+    Some(if uses_later_ev(s) { ev + info.default_tone_later } else { ev })
+}
+
+/// Process V58's darkest tones (`docs/default-tone.md`, "The darkest tones"). The reference takes a black point off each
 /// picture, about half of the light in its own darkest part, and the curve fitted to the chart holds what the chart itself
 /// lost: about 0.0011 of its darkest step at 0.002. The photos measured reach far deeper and lose about 0.0002, so for them
 /// the curve reads this much more light in the shadows, half as much at `TOE_FADE` and hardly any near white.
@@ -53,7 +80,7 @@ pub fn curve(ev: f32) -> Option<CameraTone> {
     CameraTone::new(knots(ev, grey)?)
 }
 
-/// [`curve`] from process V50, which keeps the darkest tones ([`grey_of_photos`]).
+/// [`curve`] from process V58, which keeps the darkest tones ([`grey_of_photos`]).
 pub fn curve_of_photos(ev: f32) -> Option<CameraTone> {
     let mut knots = knots(ev, grey_of_photos)?;
     // (straight from black to past the second knot, so the first can sit at the black point)
@@ -89,7 +116,7 @@ fn grey(x: f32) -> f32 {
     curve.eval(stops) as f32
 }
 
-/// [`grey`] from process V50, for photos, which reach deeper than the chart ([`TOE_LIGHT`]).
+/// [`grey`] from process V58, for photos, which reach deeper than the chart ([`TOE_LIGHT`]).
 fn grey_of_photos(x: f32) -> f32 {
     let lit = |x: f32| grey(x + TOE_LIGHT / (1.0 + x / TOE_FADE));
     if x < TOE_JOIN { lit(TOE_JOIN) * ((x - TOE_BLACK) / (TOE_JOIN - TOE_BLACK)).max(0.0) } else { lit(x) }
@@ -142,13 +169,17 @@ mod tests {
     }
 
     #[test]
-    fn only_v18_raws_whose_profile_has_no_curve_get_it() {
-        assert!(for_source(&on(Process::V18), &raw(Some(0.0))).is_some());
+    fn only_v22_raws_whose_profile_has_no_curve_get_it() {
+        assert!(for_source(&on(Process::V22), &raw(Some(0.0))).is_some());
         assert!(for_source(&on(Process::V7), &raw(Some(0.0))).is_none());
-        assert!(for_source(&on(Process::V17), &raw(Some(0.0))).is_none());
-        assert!(for_source(&on(Process::V18), &raw(None)).is_none());
+        assert!(for_source(&on(Process::V19), &raw(Some(0.0))).is_none());
+        assert!(for_source(&on(Process::V22), &raw(None)).is_none());
+        // (instead of the photo's own fit, which 0.23.0 had on V18 and V19)
+        let discarded = SourceInfo { fit_discarded: true, ..raw(Some(0.0)) };
+        assert!(for_source(&on(Process::V18), &discarded).is_some());
+        assert!(for_source(&on(Process::V17), &discarded).is_none());
         let rendered = SourceInfo { raw: false, ..raw(Some(0.0)) };
-        assert!(for_source(&on(Process::V18), &rendered).is_none());
+        assert!(for_source(&on(Process::V22), &rendered).is_none());
     }
 
     #[test]
@@ -170,10 +201,10 @@ mod tests {
     }
 
     #[test]
-    fn from_v50_the_darkest_tones_are_not_black() {
+    fn from_v58_the_darkest_tones_are_not_black() {
         let info = SourceInfo { raw: true, default_tone: Some(0.0), ..Default::default() };
         let at = |p: Process| for_source(&DevelopSettings { process: p.version(), ..Default::default() }, &info).unwrap();
-        let (old, new) = (at(Process::V48), at(Process::V50));
+        let (old, new) = (at(Process::V53), at(Process::V58));
         // the chart's darkest step was black
         assert!(old.apply(0.002) < 1e-6 && new.apply(0.002) > 4e-4 && new.apply(0.001) > 1e-4, "{}", new.apply(0.002));
         // the curve still reaches black, rises without a jump, and is the old one from the middle tones up
@@ -191,6 +222,29 @@ mod tests {
         // a camera that was not measured gets no offset
         assert_eq!(camera_ev("Panasonic", "DC-G9M2"), 0.0);
         assert_eq!(camera_ev("Sony", "ILCE-7M4"), 0.0);
+    }
+
+    /// An offset measured after V22 leaves every earlier process as it was, saved numbers without a process of their
+    /// own (42 to 47) included, and shifts the curve from V49.
+    #[test]
+    fn a_later_offset_applies_from_v49_only() {
+        let ev = camera_ev_later("SONY ", "ilce-7cr");
+        assert!(ev > 0.0);
+        assert_eq!(camera_ev("Sony", "ILCE-7CR"), 0.0, "V22 to V48 have none");
+        assert_eq!(camera_ev_later("Panasonic", "DC-S9"), 0.0);
+        let info = SourceInfo { default_tone_later: ev, ..raw(Some(0.0)) };
+        let mid = |v: u32, info: &SourceInfo| {
+            let s = DevelopSettings { process: lightcraft_develop::ProcessVersion(v), ..Default::default() };
+            for_source(&s, info).map(|c| c.apply(0.1))
+        };
+        for v in 1..49 {
+            assert_eq!(mid(v, &info), mid(v, &raw(Some(0.0))), "process {v}");
+        }
+        assert_eq!(mid(49, &info), curve(ev).map(|c| c.apply(0.1)));
+        assert!(mid(49, &info) > mid(41, &info));
+        assert_eq!(mid(58, &info), curve_of_photos(ev).map(|c| c.apply(0.1)), "V58's curve keeps it");
+        // it is only a shift of the default curve: a raw on another tone gets nothing from it
+        assert!(mid(49, &SourceInfo { default_tone: None, ..info }).is_none());
     }
 
     #[test]
