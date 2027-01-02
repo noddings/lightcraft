@@ -214,8 +214,9 @@ too, the mask's reads the tone that one left. On V53 the two add up, and with bo
 lighter than lighter ones. One after the other they keep the order of tones. (What masks add beyond +100, by an Amount
 above 100 or on top of each other, can still swap some, as it can alone. So can a mask at +100 where Highlights and Shadows
 are both at −100, in a photo with tones more than 4 stops above middle grey.) This was not compared with Lightroom. HDR
-output follows the same table, but only SDR was compared with Lightroom. Offline smart previews and the web version leave
-imported profiles out, so there a photo counts as one without.
+output follows the same table and the light of an SDR render at the same Exposure, so that Shadows changes the dark tones of
+both alike, but only SDR was compared with Lightroom. Offline smart previews and the web version leave imported profiles
+out, so there a photo counts as one without.
 
 ### How V58 was fitted
 

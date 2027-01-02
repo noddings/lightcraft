@@ -1185,9 +1185,14 @@ pub fn texture_slider(value: f64, process: lightcraft_develop::Process) -> f32 {
 /// TIFF) by the plain gain: about 73 % in sRGB, so shadows and midtones move by the full amount.
 pub const EXPOSURE_KNEE: f32 = 0.5;
 
-/// [`FinishParams::expo_knee`] for a render of `s`.
-pub(crate) fn exposure_knee(s: &DevelopSettings, info: &SourceInfo) -> f32 {
-    if s.process.process() >= Process::V22 && !info.raw && s.hdr.peak() <= 1.0 { EXPOSURE_KNEE } else { 0.0 }
+/// [`FinishParams::expo_knee`] for a render of `s`: an HDR one has room above white and compresses nothing.
+fn exposure_knee(s: &DevelopSettings, info: &SourceInfo) -> f32 {
+    if sdr_compresses(s, info) && s.hdr.peak() <= 1.0 { EXPOSURE_KNEE } else { 0.0 }
+}
+
+/// Whether the SDR render of `s` compresses what Exposure lifts towards white.
+fn sdr_compresses(s: &DevelopSettings, info: &SourceInfo) -> bool {
+    s.process.process() >= Process::V22 && !info.raw
 }
 
 /// A pixel brightened or darkened by Exposure's `gain`: `c · gain`, unless `knee` is on (> 0, [`FinishParams::expo_knee`])
@@ -2174,9 +2179,10 @@ fn dehaze_signed(haze: &crate::haze::Render<'_>, color: [f32; 3], dehaze: f32, (
 }
 
 /// The global stages of [`adjust_scene_pixel`] that move the tones of a frame unevenly, not all by one gain, before Highlights
-/// and Shadows read them: Exposure's gain where it compresses towards white (1 elsewhere), and Dehaze (−1..1).
+/// and Shadows read them: Exposure's gain where it compresses towards white (1 elsewhere), and Dehaze (−1..1). An HDR render has
+/// those of an SDR one at the same Exposure, so that Shadows follows one light in both and a gain map leaves the dark tones alone.
 pub(crate) fn uneven_stages(s: &DevelopSettings, info: &SourceInfo) -> (f32, f32) {
-    let gain = if exposure_knee(s, info) > 0.0 { 2f32.powf(s.light.exposure as f32).max(1.0) } else { 1.0 };
+    let gain = if sdr_compresses(s, info) { 2f32.powf(s.light.exposure as f32).max(1.0) } else { 1.0 };
     (gain, if s.section_enabled("effects") { (s.effects.dehaze / 100.0) as f32 } else { 0.0 })
 }
 
