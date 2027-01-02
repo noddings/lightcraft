@@ -6,7 +6,7 @@ use std::sync::Arc;
 use lightcraft_develop::{DevelopSettings, Process, ProcessVersion, controls};
 use lightcraft_raster::{Plane, Rgb32f, Rgba8};
 
-use crate::{Downscale, Quality, RenderRequest, SourceInfo, StageCache, local, render, render_cached};
+use crate::{DeepSamples, Downscale, OutputDepth, Quality, RenderRequest, SourceInfo, StageCache, local, render, render_cached};
 
 const W: usize = 1200;
 const H: usize = 600;
@@ -296,6 +296,26 @@ fn shadows_does_not_burn_out_a_brightened_jpeg() {
     };
     let lift = |exposure: f64| shot(exposure, 100.0) - shot(exposure, 0.0);
     assert!(lift(1.5) < lift(0.0), "{} {}", lift(1.5), lift(0.0));
+}
+
+#[test]
+fn an_hdr_output_has_the_shadows_of_its_sdr_rendition() {
+    // Exposure compresses only the SDR one towards white, but both follow one light. Otherwise the HDR file would get other shadows
+    // than the preview, which shows the SDR one, and a gain map would change them.
+    let ramp = Arc::new(Rgb32f::from_fn(900, 16, |x, _| [(x as f32 / 100.0 - 9.0).exp2(); 3]));
+    for shadows in [100.0, -100.0] {
+        let mut s = with_on(Process::V58, "light.shadows", shadows);
+        (s.light.exposure, s.hdr.enabled) = (2.0, true);
+        let [sdr, hdr] = [OutputDepth::F32Linear, OutputDepth::F32Hdr].map(|depth| {
+            let shot = render(&ramp, &SourceInfo::default(), &s, &RenderRequest { depth, ..RenderRequest::fit(900, 16) });
+            let Some(DeepSamples::F32(samples)) = shot.deep.map(|d| d.samples) else { panic!("linear samples") };
+            samples
+        });
+        // (the tones that Exposure leaves uncompressed)
+        for at in (100..550).map(|x| 3 * (8 * 900 + x)) {
+            assert!((hdr[at] / sdr[at] - 1.0).abs() < 0.01, "Shadows {shadows}, {at}: {} {}", hdr[at], sdr[at]);
+        }
+    }
 }
 
 #[test]
