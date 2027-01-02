@@ -847,7 +847,7 @@ fn frame_range_uncached(
         crate::hs_range::FrameLight::of(&mean.data, &tones.data, cover.as_ref().map(|c| c.data.as_slice()), to_mean)
     });
     // (Whites' tones are those before Dehaze, see docs/levels.md; Exposure compresses no raw. They are those of the photo as it was
-    // taken, like the light: one gain for all its pixels leaves no mark of a light that a spot cloned out)
+    // taken, like the light: a light that a spot cloned out still counts, and one gain for all pixels leaves no mark of it)
     let tones = whites.then(|| {
         let (w, h) = crate::RenderRequest::fit(crate::levels::TONES_EDGE, crate::levels::TONES_EDGE).size(frame);
         let mut small = prepared(Rgb32f::clone(&frame_proxy(src, frame, w.max(1), h.max(1))), info, s, frame);

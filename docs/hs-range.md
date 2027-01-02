@@ -48,7 +48,7 @@ Region size barely matters: the response follows the frame's range, not how much
 
 It applies to global Highlights and to Highlights in masks, except global Highlights on Apple ProRAW, which V17's
 Lightroom chain applies (`crate::proraw`); Highlights in masks on ProRAW still uses the range. With Highlights at 0 (globally and in every mask) it adds
-nothing, and the range is measured only where V58's Shadows needs it.
+nothing, and the range is measured only where V58's Shadows or V59's Whites above 0 on a raw ([levels.md](levels.md)) needs it.
 
 ## How it was fitted
 

@@ -93,8 +93,9 @@ small picture for previews and exports (#6879). Nothing was fitted again. The sc
 
 The error of the slider's effect: how far the change from 0 to the slider's value is from Lightroom's change, lightness RMS
 (OkLab × 100), mean over the 26 photos, lower is better. LightCraft rendered both processes, under the numbers they first
-claimed, 32 and 33, so without what V49 to V53 changed since. V52 is the one of these that reaches such photos, in saturated
-colours past white, and under both numbers alike. All photos were on our own matrix-only profiles, and those of the ILCE-7CR had
+claimed: V58's column was 32, V59's 33. What main's V49 to V53 changed since is not in them. V52 is the one of these that reaches
+such photos, in saturated colours past white, and under both numbers alike. The rows for Blacks are also from before V58's base
+curve kept its darkest tones ([default-tone.md](default-tone.md#the-darkest-tones-process-v58)), again under both alike. All photos were on our own matrix-only profiles, and those of the ILCE-7CR had
 the exposure offset of +0.35 stops that they get from process V49 on ([default-tone.md](default-tone.md)). That offset was first found with Adobe's own profile of the camera. Measured
 again with our own profile it comes out the same, so every score stands as it was taken, and none rests on that file.
 
@@ -134,7 +135,9 @@ three of five closer and the others worse by up to 1.0.
 - An offline smart preview keeps the small picture, except one made before process V58 whose original has not been back since:
   that one is measured on its own pixels. Two kinds of thumbnails only come close to their exports ([hs-range.md](hs-range.md)).
   Whites can differ a little there.
-- Dehaze, masks and the other sliders do not enter the reach: it is measured before them. The order with Dehaze was not compared
+- A light that a spot removes still counts in the reach, and so do red eyes, while Glow does not: the tones are those of the photo
+  as it was taken. Retouching a photo so never changes the rest of it.
+- Dehaze, masks and the sliders other than Exposure and Highlights do not enter the reach: it is measured before them. The order with Dehaze was not compared
   with Lightroom. Measured after Dehaze, the reach (then a single point at 85 %) hardly changed on three of four drawn cloudscapes, but
   on the fourth it jumped by up to 0.11 while Dehaze was dragged, across such a gap. (On a photo of
   nearly one tone it would change more.)

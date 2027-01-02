@@ -109,7 +109,7 @@ Offline Fill view fills missing City, State and Country in the current folder/fi
 
 | Date | Change | Summary |
 |---|---|---|
-| 2027-01-02 | minor | Gap 3: from process V59 Whites and Blacks above 0 on raws are fitted on charts and photos of two cameras ([levels.md](levels.md)); gap not closed |
+| 2027-01-02 | minor | Gap 3: from process V59 Whites and Blacks above 0 on raws are fitted on charts and photos of one camera and checked on those of two ([levels.md](levels.md)); gap not closed |
 | 2027-01-02 | minor | Gap 3: from process V58 global Shadows acts between the frame's light and its dark end ([hs-range.md](hs-range.md)), and the default base curve keeps its darkest tones ([default-tone.md](default-tone.md)); gap not closed |
 | 2026-12-30 | minor | Gap 11 shrinks: the built-in classical denoiser cleans X-Trans raws, on the mosaic before the demosaic; a trained X-Trans model remains |
 | 2026-12-18 | patch | Gap 6 now tracks coverage beyond the shared ORF decoder’s tested files. |
